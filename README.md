@@ -1,4 +1,51 @@
 # mulaqat-express-be
+
+> **Running locally & testing**
+>
+> 0. First time only — install Postgres and start a local server. Skip this if you
+>    already have Postgres running.
+>    ```sh
+>    brew install postgresql   # macOS; use your package manager elsewhere
+>    mkdir mydata              # a directory to hold this cluster's data files
+>    initdb mydata             # initialize the cluster
+>    pg_ctl -D mydata start    # start the server (stop later with: pg_ctl -D mydata stop)
+>    ```
+> 1. Create a database (adjust the URL to your setup):
+>    ```sh
+>    createdb mulaqat
+>    export DATABASE_URL="postgres://localhost:5432/mulaqat"
+>    ```
+> 2. Start the server. Args are positional: `<PORT> <SERVER_KEY> <DATABASE_URL>`.
+>    Migrations in `migrations/` are applied automatically on startup.
+>    ```sh
+>    cargo run -- 8080 my-secret "$DATABASE_URL"
+>    ```
+> 3. In another shell, load sample data (a login + two routes):
+>    ```sh
+>    psql "$DATABASE_URL" -f seed.sql
+>    ```
+> 4. Exercise the API:
+>    ```sh
+>    # Authenticate -> {"token_value":"...","token_type":"Bearer"}
+>    TOKEN=$(curl -s http://localhost:8080/authorize \
+>      -H 'content-type: application/json' \
+>      -d '{"source":"headquarters","password":"buspass123"}' | jq -r .token_value)
+>
+>    # List routes with remaining seats (source is cross-checked against the token).
+>    curl "http://localhost:8080/available-routes?source=headquarters" \
+>      -H "authorization: Bearer $TOKEN" | jq
+>
+>    # Allocate 2 tickets against route id 1. Prints the response body (empty on success,
+>    # a {"reason": ...} JSON on conflict) followed by the status code. -d implies POST.
+>    curl -w '\n%{http_code}\n' -X POST http://localhost:8080/allocate \
+>      -H "authorization: Bearer $TOKEN" \
+>      -H 'content-type: application/json' \
+>      -d '{"id":1,"passengers":[{"rfid":"04:A0:D2:02:A5:20:90","ticket_number":1},{"rfid":"04:A0:D2:02:A5:20:91","ticket_number":2}]}'
+>    ```
+>    Try allocating 3+ passengers against route id 2 (2 seats) to see a `409` with
+>    `{"reason":"insufficient_seats"}`, or reuse a `ticket_number` to see
+>    `{"reason":"duplicate_ticket_number"}`.
+
 This is the backend system for the mulaqat express - an ad-hoc ticketing system for running shuttle buses.
 While we say ticketing system, it may be more appropriate to call this is a "manifest system" - it does not transact money exchange itself.
 That is assumed to happen externally (ex: volunteer with cash box in jamatkhana).
@@ -60,8 +107,8 @@ Ex: we'll add wheelchair seats later iff needed.
 
 ```
 - seats (integer)
-- departure_start (datetime)
-- departure_end (datetime)
+- window_start (datetime)  # start of the departure window
+- window_end (datetime)    # end of the departure window
 ```
 
 ### Authentication Api
@@ -84,20 +131,26 @@ Flow:
 1. request list of routes.
 We use `source` in the request to cross-verify the JWT token.
 ```
-GET /available-routes request={source: source (string, ex: jamatkhana location)}
+GET /available-routes?source=<source (string, ex: jamatkhana location)>
 ->
-response={routes=[{id: integer (the route ID), departure_time: datetime, seats_available: integer}]}
+response={routes=[{id: integer (the route ID), departure_time: datetime, window_start: datetime, window_end: datetime, seats_available: integer}]}
 ```
 2. request a ticket allocation.
 Notice, only one route can be allocated at a time.
 ```
 POST /allocate request={id: integer (the route ID), passengers=[{rfid: string/hex, ticket_number: integer}]}
 ->
-response=201 CREATED vs. 409 CONFLICT
+response=201 CREATED
+  vs. 409 CONFLICT with body={reason: "insufficient_seats" | "duplicate_ticket_number" | "duplicate_rfid"}
 ```
 
-If there is a conflict, that means the route no longer has sufficient seats for the request.
-The front end flow will be to re-request the list of available routes and re-conduct the sale.
+A conflict comes in a few flavours, distinguished by `reason`:
+* `insufficient_seats` — the route no longer has enough seats for the request. The front
+  end should re-request the list of available routes and re-conduct the sale.
+* `duplicate_ticket_number` — a requested ticket_number is already in use (ticket numbers
+  are globally unique). Retrying will not help; the sale needs a different ticket_number.
+* `duplicate_rfid` — a requested rfid is already in use (rfids are globally unique, so a
+  card maps to exactly one ticket). Retrying will not help; the sale needs a different rfid.
 
 In the backend, we'll manage the ticket allocation:
 1. acquiring the lock_version for the route.

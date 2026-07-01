@@ -14,6 +14,15 @@ tower-http = { version = "0.3.5", features = ["trace"] }
 tracing = "0.1.37"
 tracing-subscriber = "0.3.16"
 
+# Database + query building (no ORM).
+sqlx = { version = "0.8", features = ["postgres", "runtime-tokio-rustls", "chrono", "json", "migrate"] }
+sea-query = "1.0.0-rc.1"
+sea-query-sqlx = { version = "0.8.0-rc.9", features = ["sqlx-postgres", "runtime-tokio"] }
+
+# Auth.
+jsonwebtoken = "9"
+chrono = { version = "0.4", features = ["serde"] }
+
 [dev-dependencies]
 assert_matches = "1.5"
 futures = "0.3.28"
