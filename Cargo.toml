@@ -23,6 +23,9 @@ sea-query-sqlx = { version = "0.8.0-rc.9", features = ["sqlx-postgres", "runtime
 jsonwebtoken = "9"
 chrono = { version = "0.4", features = ["serde"] }
 
+# QR code generation.
+qrcode = { version = "0.14", default-features = false }
+
 [dev-dependencies]
 assert_matches = "1.5"
 futures = "0.3.28"
