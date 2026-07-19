@@ -33,7 +33,7 @@ const COUNT: u64 = 5000;
 const PAD_DIGITS: usize = 5;
 
 /// Physical size of each QR square, in millimetres. 20.0 mm = 2 cm.
-const QR_SIZE_MM: f64 = 20.0;
+const QR_SIZE_MM: f64 = 25.4;
 
 /// Error-correction level: how much of the code can be damaged/dirty and still
 /// scan. Higher = more robust, but adds data so the code needs more (smaller)
@@ -47,8 +47,9 @@ const EC_LEVEL: EcLevel = EcLevel::Q;
 
 const PAGE_W_MM: f64 = 215.9; // 8.5 in
 const PAGE_H_MM: f64 = 279.4; // 11 in
-const MARGIN_MM: f64 = 12.0; // printable margin on all sides
-const GUTTER_MM: f64 = 6.0; // space between adjacent codes
+const MARGIN_LR_MM: f64 = 6.35; // printable margin on all sides
+const MARGIN_TB_MM: f64 = 12.7; // printable margin on all sides
+const GUTTER_MM: f64 = 0.0; // space between adjacent codes
 
 /// A rendered QR code as a square grid of modules (true = dark), plus the
 /// 4-module quiet zone the spec requires for reliable scanning.
@@ -57,7 +58,7 @@ struct Qr {
     dark: Vec<bool>, // row-major, length modules * modules
 }
 
-const QUIET: usize = 4;
+const QUIET: usize = 2;
 
 impl Qr {
     fn encode(data: &str) -> (Qr, Version) {
@@ -84,10 +85,10 @@ struct Placement {
 
 fn main() -> std::io::Result<()> {
     // How many cells fit across / down within the printable area.
-    let usable_w = PAGE_W_MM - 2.0 * MARGIN_MM;
-    let usable_h = PAGE_H_MM - 2.0 * MARGIN_MM;
-    let cols = ((usable_w + GUTTER_MM) / (QR_SIZE_MM + GUTTER_MM)).floor().max(1.0) as usize;
-    let rows = ((usable_h + GUTTER_MM) / (QR_SIZE_MM + GUTTER_MM)).floor().max(1.0) as usize;
+    let usable_w = PAGE_W_MM - 2.0 * MARGIN_LR_MM;
+    let usable_h = PAGE_H_MM - 2.0 * MARGIN_TB_MM;
+    let cols = ((usable_w + GUTTER_MM) / (QR_SIZE_MM + GUTTER_MM)).floor() as usize;
+    let rows = ((usable_h + GUTTER_MM) / (QR_SIZE_MM + GUTTER_MM)).floor() as usize;
     let per_page = cols * rows;
 
     // Encode every code and compute its placement.
@@ -107,8 +108,8 @@ fn main() -> std::io::Result<()> {
         let (col, row) = (idx % cols, idx / cols);
         placements.push(Placement {
             page,
-            x: MARGIN_MM + col as f64 * (QR_SIZE_MM + GUTTER_MM),
-            y: MARGIN_MM + row as f64 * (QR_SIZE_MM + GUTTER_MM),
+            x: MARGIN_LR_MM + col as f64 * (QR_SIZE_MM + GUTTER_MM),
+            y: MARGIN_TB_MM + row as f64 * (QR_SIZE_MM + GUTTER_MM),
             qr,
         });
     }

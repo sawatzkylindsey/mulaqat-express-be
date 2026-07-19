@@ -26,6 +26,9 @@ chrono = { version = "0.4", features = ["serde"] }
 # QR code generation.
 qrcode = { version = "0.14", default-features = false }
 
+# Trimming the rasterised Canada Visit motif (mkmotif helper).
+image = { version = "0.25", default-features = false, features = ["png"] }
+
 [dev-dependencies]
 assert_matches = "1.5"
 futures = "0.3.28"
